@@ -1,0 +1,60 @@
+# Copyright (C) 2026 @nicoled95
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Este archivo es parte de hophop. Ver LICENSE para los términos de la licencia.
+
+# Publica un release de hophop cuando se sube un tag de versión.
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# El tag tiene que coincidir con __version__ de ssh_facility/__init__.py
+# ("v" + versión). Un tag con sufijo (v0.2.0-rc1, v0.2.0-beta) se publica como
+# pre-release, útil para probar el proceso sin anunciar una versión.
+#
+# Compila en Ubuntu 22.04 para que el binario funcione en esa versión de Linux
+# y en las más nuevas (depende de la glibc del sistema donde se compila).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verificar que el tag coincide con la versión
+        id: version
+        run: |
+          VERSION="$(python3 -c 'import re,pathlib; print(re.search(r"__version__\s*=\s*\"(.+?)\"", pathlib.Path("ssh_facility/__init__.py").read_text()).group(1))')"
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            "v$VERSION")   echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+            "v$VERSION"-*) echo "prerelease=true"  >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::El tag $TAG no coincide con __version__ = $VERSION (se esperaba v$VERSION o v$VERSION-<sufijo>)."
+              exit 1
+              ;;
+          esac
+
+      - name: Generar binario, wheel y checksums
+        run: bash build.sh
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FLAGS=(--title "hophop ${GITHUB_REF_NAME}" --generate-notes)
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then
+            FLAGS+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* "${FLAGS[@]}"
