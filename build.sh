@@ -87,13 +87,15 @@ ok "$(cd dist && ls ./*.whl | sed 's|^\./||')"
 
 # ─── Binario ─────────────────────────────────────────────────────────────────
 # --collect-all textual: Textual carga archivos que no son código (CSS, datos),
-# que PyInstaller no detecta solo. El .spec se genera dentro de build/ para no
+# que PyInstaller no detecta solo. --add-data: la plantilla del config, que
+# hophop copia a ~/.config/hophop/ en el primer arranque. El .spec se genera dentro de build/ para no
 # ensuciar la raíz del proyecto.
 info "Generando binario con PyInstaller (tarda un par de minutos)..."
 "$VENV/bin/pyinstaller" \
   --onefile \
   --name hophop \
   --collect-all textual \
+  --add-data "$SCRIPT_DIR/ssh_facility/config.example.yaml:ssh_facility" \
   --noconfirm \
   --clean \
   --log-level ERROR \
@@ -109,6 +111,17 @@ GOT="$("dist/$BINARY" --version 2>&1 || true)"
 [ "$GOT" = "hophop $VERSION" ] \
   || fail "El binario no respondió bien a --version (esperado: 'hophop $VERSION', obtenido: '$GOT')."
 ok "$BINARY ($(du -h "dist/$BINARY" | cut -f1)) — responde: $GOT"
+
+# Primer arranque en un HOME vacío: tiene que crear el config con la plantilla.
+TMP_HOME="$(mktemp -d)"
+HOME="$TMP_HOME" "dist/$BINARY" >/dev/null 2>&1 || true
+if cmp -s "$TMP_HOME/.config/hophop/config.yaml" ssh_facility/config.example.yaml; then
+  ok "Primer arranque: crea el config con los servidores de ejemplo"
+  rm -rf "$TMP_HOME"
+else
+  rm -rf "$TMP_HOME"
+  fail "El binario no creó el config a partir de config.example.yaml (¿falta la plantilla en el binario?)."
+fi
 
 # Restos del build del paquete que no hacen falta (dist/ y build/ quedan).
 rm -rf ./*.egg-info

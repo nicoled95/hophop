@@ -39,8 +39,8 @@ def main() -> None:
     """Valida el config y abre la TUI.
 
     - ``--version`` / ``--help`` responden y salen sin tocar el config.
-    - Si el config no existe, lo crea con una plantilla comentada, avisa
-      dónde quedó y sale con código 1.
+    - Si el config no existe, lo crea a partir de ``config.example.yaml``
+      (con servidores de ejemplo), avisa dónde quedó y sale con código 1.
     - Si el config tiene errores, los muestra y sale con código 1.
     - Si está bien, abre la TUI pasándole el config ya cargado, para que no
       lo vuelva a leer.
@@ -54,7 +54,7 @@ def main() -> None:
     except ConfigNotFound:
         path = create_default_config()
         print(f"\n⚙ Configuración creada en: {path}")
-        print("  Completá el archivo con tus servidores antes de iniciar hophop.\n")
+        print("  Tiene servidores de ejemplo: reemplazalos por los tuyos y volvé a ejecutar hophop.\n")
         sys.exit(1)
     except ConfigError as e:
         print(f"\n✗ {e}\n", file=sys.stderr)

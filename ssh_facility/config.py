@@ -13,11 +13,13 @@ Flujo de errores:
 
 - ``ConfigNotFound``: el archivo no existe. ``load_config()`` **no** lo crea;
   eso lo decide quien llama (``main.py`` lo crea con ``create_default_config()``
-  en el primer arranque, la TUI solo avisa).
+  en el primer arranque, a partir de la plantilla ``config.example.yaml``; la
+  TUI solo avisa).
 - ``ConfigError``: el archivo existe pero no se puede usar (YAML mal escrito,
   vacío o con datos faltantes). El mensaje dice qué está mal y dónde.
 """
 
+from importlib.resources import files
 from pathlib import Path
 
 import yaml
@@ -26,25 +28,11 @@ import yaml
 CONFIG_DIR = Path.home() / ".config" / "hophop"
 CONFIG_FILE = CONFIG_DIR / "config.yaml"
 
-DEFAULT_CONFIG = """\
-# Configuración de hophop. Completá tus servidores y volvé a ejecutar hophop.
-#
-# groups:
-#   - name: Producción
-#     servers:
-#       - name: web-01
-#         host: 192.168.1.10
-#         user: ubuntu
-#         password: mi_contraseña
-#         docker_compose_path: /opt/app
-#         commands:
-#           - name: Uso de disco
-#             cmd: df -h
+TEMPLATE_NAME = "config.example.yaml"
+"""Plantilla del config, empaquetada dentro de ``ssh_facility`` (package-data en
+``pyproject.toml``, ``--add-data`` en ``build.sh``). Tiene servidores de
+ejemplo y comentarios que explican cada campo."""
 
-groups: []
-"""
-"""Contenido del config que se crea en el primer arranque: un ejemplo
-comentado y una lista de grupos vacía, que es un config válido."""
 
 _REQUIRED_SERVER_FIELDS = ("name", "host", "user")
 
@@ -79,9 +67,19 @@ class ConfigError(Exception):
         super().__init__(f"Hay errores en {path}:\n{detail}")
 
 
-def create_default_config() -> Path:
-    """Crea el config con la plantilla inicial si todavía no existe.
+def config_template() -> str:
+    """Devuelve el contenido de la plantilla ``config.example.yaml``.
 
+    Se lee con ``importlib.resources``, así funciona igual instalado con pipx,
+    desde el código o dentro del binario de PyInstaller.
+    """
+    return files("ssh_facility").joinpath(TEMPLATE_NAME).read_text(encoding="utf-8")
+
+
+def create_default_config() -> Path:
+    """Crea el config a partir de la plantilla si todavía no existe.
+
+    El config queda con los servidores de ejemplo de ``config.example.yaml``.
     No pisa un config existente.
 
     Returns:
@@ -89,7 +87,7 @@ def create_default_config() -> Path:
     """
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     if not CONFIG_FILE.exists():
-        CONFIG_FILE.write_text(DEFAULT_CONFIG, encoding="utf-8")
+        CONFIG_FILE.write_text(config_template(), encoding="utf-8")
     return CONFIG_FILE
 
 

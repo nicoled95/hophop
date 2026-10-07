@@ -22,5 +22,8 @@ hophop = "ssh_facility.main:main"
 [tool.setuptools]
 packages = ["ssh_facility"]
 
+[tool.setuptools.package-data]
+ssh_facility = ["config.example.yaml"]
+
 [tool.setuptools.dynamic]
 version = { attr = "ssh_facility.__version__" }

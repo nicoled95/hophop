@@ -11,7 +11,8 @@
 #   3. Se asegura de tener un pipx que sirva (1.2 o superior). El de apt en
 #      Ubuntu 22.04 (1.0.0) construye el paquete como UNKNOWN-0.0.0.
 #   4. Instala (o reinstala) hophop con pipx.
-#   5. Crea ~/.config/hophop/config.yaml si no existe. Nunca pisa uno existente.
+#   5. Crea ~/.config/hophop/config.yaml (con servidores de ejemplo) si no
+#      existe. Nunca pisa uno existente.
 #
 # Se puede correr las veces que haga falta: también sirve para actualizar
 # hophop después de cambiar el código.
@@ -131,7 +132,7 @@ else
     cp config.yaml "$CONFIG_FILE"
     ok "Config copiado desde ./config.yaml (instalación anterior) a $CONFIG_FILE"
   else
-    cp config.example.yaml "$CONFIG_FILE"
+    cp ssh_facility/config.example.yaml "$CONFIG_FILE"
     CONFIG_CREATED=1
     ok "Config de ejemplo creado en $CONFIG_FILE"
   fi

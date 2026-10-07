@@ -49,7 +49,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 install -m 755 hophop-linux-x86_64 ~/.local/bin/hophop
 ```
 
-Optionally install `sshpass` (`sudo apt install sshpass`) so interactive sessions use the password from the config. On the first run, hophop creates the config and tells you where it is (see [Configuration](#configuration)).
+Optionally install `sshpass` (`sudo apt install sshpass`) so interactive sessions use the password from the config. On the first run, hophop creates the config with example servers and tells you where it is: replace them with yours (see [Configuration](#configuration)).
 
 To update, download the binary again. To uninstall, delete it: `rm ~/.local/bin/hophop`.
 
@@ -69,7 +69,7 @@ The script:
 2. Installs `sshpass` if missing (with `apt`).
 3. Makes sure `pipx` 1.2 or later is available, installing or upgrading it if needed.
 4. Installs hophop with `pipx` (the `hophop` command goes to `~/.local/bin`).
-5. Creates `~/.config/hophop/config.yaml` from `config.example.yaml` if it doesn't exist yet. It never overwrites an existing config.
+5. Creates `~/.config/hophop/config.yaml` from the `ssh_facility/config.example.yaml` template (with example servers) if it doesn't exist yet. It never overwrites an existing config.
 
 You can run it as many times as you need: it's also how you update hophop after changing the code.
 
@@ -82,7 +82,7 @@ sudo apt install sshpass
 python3 -m pip install --user --upgrade pipx
 python3 -m pipx ensurepath
 pipx install .
-cp config.example.yaml ~/.config/hophop/config.yaml   # if you don't have one
+hophop    # the first run creates ~/.config/hophop/config.yaml with example servers
 ```
 
 ### Troubleshooting
@@ -172,7 +172,7 @@ Each group needs a `name`; `servers` can be missing or empty.
 
 ### First run and config errors
 
-- **If the config doesn't exist**, `hophop` creates it from a commented template, shows you the path and exits without opening the TUI. Fill it in and run it again.
+- **If the config doesn't exist**, `hophop` creates it from the `config.example.yaml` template, with example servers and comments explaining each field, shows you the path and exits without opening the TUI. Replace the example servers with yours and run it again.
 - **If the config has errors** (invalid YAML, empty file or missing required fields), `hophop` shows all the problems at once, with the line or the affected group and server, and exits without opening the TUI. For example (messages are in Spanish):
 
   ```
@@ -239,8 +239,8 @@ hophop/
 │   ├── app.py           # TUI: screens and interface logic
 │   ├── config.py        # Loads and validates the YAML config
 │   ├── crypto.py        # Encrypted vault (present, not in use)
-│   └── ssh_ops.py       # SSH and Docker operations (paramiko + ssh/sshpass)
-├── config.example.yaml  # Configuration template (no real credentials)
+│   ├── ssh_ops.py       # SSH and Docker operations (paramiko + ssh/sshpass)
+│   └── config.example.yaml  # Config template with example servers (created on the first run)
 ├── install.sh           # Installer (sshpass, pipx, hophop and initial config)
 ├── build.sh             # Builds the release files in dist/ (binary, wheel, checksums)
 ├── .github/workflows/

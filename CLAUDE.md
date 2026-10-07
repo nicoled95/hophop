@@ -6,7 +6,7 @@ TUI en Python para gestionar conexiones SSH a servidores agrupados, con menú Do
 
 **Instalación:** el `pipx` de `apt` en Ubuntu 22.04 (1.0.0) construye con el setuptools del sistema (59.x), que no lee `[project]` del `pyproject.toml`: el resultado es `Successfully installed UNKNOWN-0.0.0` y no aparece el comando `hophop`. El `pyproject.toml` está bien, el problema es el pipx. Solución: `python3 -m pip install --user --upgrade pipx`, borrar `build/` y `hophop.egg-info/`, y `pipx install . --force`. Después de cada cambio en el código hay que reinstalar (`./install.sh` o `pipx install . --force`), porque pipx usa una copia, no la carpeta del proyecto.
 
-**`install.sh`:** verifica Python ≥ 3.10, instala `sshpass` con apt si falta, se asegura de tener pipx ≥ 1.2 (`PIPX_MIN`; si no, `pip install --user --upgrade pipx`, y si pip está bloqueado por PEP 668 cae al pipx de apt), limpia `build/` y `*.egg-info`, corre `python3 -m pipx install . --force` y crea `~/.config/hophop/config.yaml` desde `config.example.yaml` solo si no existe (si existe un `./config.yaml` de la instalación vieja, copia ese). Usa siempre `python3 -m pipx` para tomar el pipx de `~/.local` aunque el de apt esté antes en el `PATH`. Es idempotente. Avisa, sin borrarlos, de los restos de la instalación vieja (`.venv/`, `ssf`, `./config.yaml`).
+**`install.sh`:** verifica Python ≥ 3.10, instala `sshpass` con apt si falta, se asegura de tener pipx ≥ 1.2 (`PIPX_MIN`; si no, `pip install --user --upgrade pipx`, y si pip está bloqueado por PEP 668 cae al pipx de apt), limpia `build/` y `*.egg-info`, corre `python3 -m pipx install . --force` y crea `~/.config/hophop/config.yaml` desde `ssh_facility/config.example.yaml` solo si no existe (si existe un `./config.yaml` de la instalación vieja, copia ese). Usa siempre `python3 -m pipx` para tomar el pipx de `~/.local` aunque el de apt esté antes en el `PATH`. Es idempotente. Avisa, sin borrarlos, de los restos de la instalación vieja (`.venv/`, `ssf`, `./config.yaml`).
 
 **Licencia:** GPL-3.0-or-later (texto completo en `LICENSE`). Cada archivo de código (`.py`, `install.sh`) empieza con un encabezado de copyright + `SPDX-License-Identifier: GPL-3.0-or-later`; los archivos nuevos tienen que llevarlo también (en scripts con shebang, va después del shebang; en `.py`, antes del docstring). En `pyproject.toml` se declara con `license` + `license-files`, que requieren setuptools ≥ 77.
 
@@ -21,7 +21,8 @@ TUI en Python para gestionar conexiones SSH a servidores agrupados, con menú Do
 - **`hophop --version` / `--help`**: `main.py` usa argparse. `HophopApp` se importa dentro de `main()` para que `--version` no cargue Textual. `build.sh` depende de `--version` para verificar el binario: no quitarlo.
 - **`uninstall.sh`** también borra un binario de release en `~/.local/bin/hophop` (archivo normal; el de pipx es un symlink).
 - Releases: subir `__version__` en `ssh_facility/__init__.py` → commit → `git tag vX.Y.Z` → `git push origin vX.Y.Z`. Detalle completo en la sección "Releases" de los README.
-- Probado: el binario (~21 MB) arranca, crea el config y abre la TUI en una terminal real sin depender del Python del sistema.
+- La plantilla del config va dentro del binario con `--add-data ssh_facility/config.example.yaml:ssh_facility`. `build.sh` lo verifica: ejecuta el binario con un `HOME` vacío y falla si el config creado no es idéntico a la plantilla. (En el primer release de prueba, `v0.1.0-rc1`, el binario creaba un config vacío porque la plantilla estaba escrita en `config.py`; se corrigió.)
+- Probado: el binario (~21 MB) arranca, crea el config con los servidores de ejemplo y abre la TUI en una terminal real sin depender del Python del sistema.
 
 ## Stack
 
@@ -58,14 +59,14 @@ La contraseña se lee con `server.get("password")` en cada operación SSH. El ca
 
 ### Carga y errores del config
 
-`config.load_config()` lee y valida el config. Nunca crea ni modifica el archivo. Lanza dos excepciones, con mensajes listos para mostrar al usuario:
+`config.load_config()` lee y valida el config. La plantilla vive en `ssh_facility/config.example.yaml` y se lee con `importlib.resources` (`config.config_template()`); es package-data en `pyproject.toml`. Si se modifica, tiene que seguir pasando la validación (los servidores de ejemplo se cargan tal cual). `load_config()` nunca crea ni modifica el archivo. Lanza dos excepciones, con mensajes listos para mostrar al usuario:
 
 - `ConfigNotFound`: el archivo no existe.
 - `ConfigError`: YAML mal escrito (con línea y columna), archivo vacío, o datos faltantes. Valida que haya `groups`, que cada grupo tenga `name`, cada servidor `name`, `host` y `user`, y cada comando `name` y `cmd`. Junta todos los problemas en un solo mensaje (`error.problems` tiene la lista).
 
 Quién maneja cada caso:
 
-- **Al arrancar** (`main.py`): si falta el config, lo crea con `create_default_config()` (plantilla comentada + `groups: []`), avisa la ruta y sale con código 1. Si tiene errores, los imprime en stderr y sale con código 1. No abre la TUI en ninguno de los dos casos. `run.py` pasa por `main()`, así que se comporta igual. Si el config está bien, se lo pasa a `HophopApp(config)` → `MainScreen(config)`, que arma el árbol con él sin volver a leer el archivo.
+- **Al arrancar** (`main.py`): si falta el config, lo crea con `create_default_config()`, que copia la plantilla `ssh_facility/config.example.yaml` (servidores de ejemplo + comentarios por campo), avisa la ruta y sale con código 1. Si tiene errores, los imprime en stderr y sale con código 1. No abre la TUI en ninguno de los dos casos. `run.py` pasa por `main()`, así que se comporta igual. Si el config está bien, se lo pasa a `HophopApp(config)` → `MainScreen(config)`, que arma el árbol con él sin volver a leer el archivo.
 - **Al recargar con `R`** (`MainScreen._populate_tree()`): captura las dos excepciones, **no toca el árbol** y muestra el error con `self.notify(..., severity="error", markup=False)`. La app nunca se cierra por un config inválido. Si la recarga funciona, vuelve a seleccionar el servidor que estaba seleccionado (por `name` + `host`) con sus datos actualizados.
 
 `save_config()` y `config_path()` existen pero no se usan.
@@ -93,7 +94,6 @@ uninstall.sh      # desinstalador: pipx uninstall + config opcional (--purge / -
 build.sh          # genera dist/: binario PyInstaller, wheel y SHA256SUMS (usa .venv-build/)
 .github/workflows/release.yml  # publica el release al subir un tag v*
 install.sh        # instalador: sshpass, pipx ≥ 1.2, pipx install ., config inicial
-config.example.yaml # plantilla que install.sh copia a ~/.config/hophop/config.yaml
 pyproject.toml    # definición del paquete — entry point: hophop → ssh_facility.main:main
                   # única fuente de dependencias; la versión se lee de ssh_facility.__version__
 requirements.txt  # solo `-e .`: instala el proyecto editable en un venv de desarrollo
@@ -103,6 +103,7 @@ ssh_facility/
 ├── app.py        # TUI: todas las pantallas
 ├── config.py     # load_config() — lee y valida ~/.config/hophop/config.yaml
 ├── crypto.py     # vault cifrado — presente pero sin uso actualmente
+├── config.example.yaml  # plantilla del config; única fuente: la usan main.py (vía config.config_template()), install.sh y el binario
 ├── ssh_ops.py    # toda la lógica SSH y Docker
 └── main.py       # entry point principal — función main()
 ```
