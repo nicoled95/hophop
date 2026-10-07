@@ -6,7 +6,8 @@
 # Desinstalador de hophop.
 #
 # Qué hace:
-#   1. Desinstala hophop de pipx (el comando `hophop` y su entorno virtual).
+#   1. Desinstala hophop de pipx (el comando `hophop` y su entorno virtual),
+#      o borra el binario de release de ~/.local/bin/hophop si se instaló así.
 #   2. Pregunta si borrar la configuración (~/.config/hophop/), que tiene tus
 #      servidores y contraseñas. Por defecto la conserva.
 #   3. Borra los archivos generados en la carpeta del proyecto (build/,
@@ -66,6 +67,14 @@ elif "${PIPX[@]}" list --short 2>/dev/null | grep -q "^hophop "; then
   ok "hophop desinstalado (comando y entorno virtual de pipx)"
 else
   ok "hophop no estaba instalado con pipx"
+fi
+
+# Binario de un release (no es de pipx): pipx deja un symlink en
+# ~/.local/bin, el binario descargado es un archivo normal.
+STANDALONE="$HOME/.local/bin/hophop"
+if [ -f "$STANDALONE" ] && [ ! -L "$STANDALONE" ]; then
+  rm -f "$STANDALONE"
+  ok "Binario de release borrado ($STANDALONE)"
 fi
 
 # ─── 2. Configuración ────────────────────────────────────────────────────────
