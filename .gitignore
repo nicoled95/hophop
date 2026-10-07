@@ -6,6 +6,8 @@ __pycache__/
 # --- Empaquetado / build ---
 build/
 dist/
+# PyInstaller (hophop.spec, si se corre pyinstaller a mano)
+*.spec
 *.egg-info/
 *.egg
 .eggs/
@@ -17,6 +19,7 @@ pip-wheel-metadata/
 venv/
 env/
 ENV/
+.venv-build/
 
 # --- Restos de la instalación anterior (install.sh viejo) ---
 ssf

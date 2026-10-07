@@ -14,6 +14,15 @@ TUI en Python para gestionar conexiones SSH a servidores agrupados, con menú Do
 
 **`uninstall.sh`:** desinstala hophop de pipx (`python3 -m pipx`, o `pipx` si no está), pregunta si borrar `~/.config/hophop/` (por defecto **no**; sin terminal nunca borra salvo `--purge`), y borra `build/`, `*.egg-info` y `__pycache__/` del proyecto. Opciones: `--purge`, `--keep-config`, `-h`. No desinstala sshpass ni pipx ni toca la carpeta del proyecto; solo lista los restos viejos (`.venv/`, `ssf`, `./config.yaml`, `~/.ssh_facility/`).
 
+## Releases y binario
+
+- **`build.sh`**: genera en `dist/` el binario único (`hophop-linux-<arch>`, PyInstaller `--onefile --collect-all textual`), el wheel y `SHA256SUMS`. Usa `.venv-build/` (se reutiliza; `--clean` lo recrea). El `.spec` y los temporales de PyInstaller van a `build/pyinstaller/` (`--specpath`), no a la raíz. Al final ejecuta `dist/hophop-linux-<arch> --version` y falla si no responde `hophop <versión>`. Entry point de PyInstaller: `run.py` → `main()`.
+- **`.github/workflows/release.yml`**: se dispara con tags `v*`. Verifica que el tag sea `v<__version__>` (o `v<__version__>-<sufijo>`, que se publica como pre-release), corre `bash build.sh` en **ubuntu-22.04** (por la glibc: el binario funciona en 22.04 y posteriores) y crea el release con `gh release create ... --generate-notes`. Necesita `permissions: contents: write`.
+- **`hophop --version` / `--help`**: `main.py` usa argparse. `HophopApp` se importa dentro de `main()` para que `--version` no cargue Textual. `build.sh` depende de `--version` para verificar el binario: no quitarlo.
+- **`uninstall.sh`** también borra un binario de release en `~/.local/bin/hophop` (archivo normal; el de pipx es un symlink).
+- Releases: subir `__version__` en `ssh_facility/__init__.py` → commit → `git tag vX.Y.Z` → `git push origin vX.Y.Z`. Detalle completo en la sección "Releases" de los README.
+- Probado: el binario (~21 MB) arranca, crea el config y abre la TUI en una terminal real sin depender del Python del sistema.
+
 ## Stack
 
 - `textual` 8.x — TUI interactivo
@@ -81,6 +90,8 @@ LICENSE           # GPL-3.0 (texto oficial)
 README.md         # README en inglés (principal en GitHub)
 README.es.md      # README en castellano; mantener sincronizado con README.md
 uninstall.sh      # desinstalador: pipx uninstall + config opcional (--purge / --keep-config)
+build.sh          # genera dist/: binario PyInstaller, wheel y SHA256SUMS (usa .venv-build/)
+.github/workflows/release.yml  # publica el release al subir un tag v*
 install.sh        # instalador: sshpass, pipx ≥ 1.2, pipx install ., config inicial
 config.example.yaml # plantilla que install.sh copia a ~/.config/hophop/config.yaml
 pyproject.toml    # definición del paquete — entry point: hophop → ssh_facility.main:main
@@ -186,11 +197,14 @@ Estado al cierre de la última sesión de revisión. Versión: 0.1.0.
 
 **Antes de publicar**
 - `authors` en `pyproject.toml`: lo completa el autor.
-- Reemplazar `TU_NOMBRE` en los encabezados de copyright (`.py`, `install.sh`, `uninstall.sh`) y en la sección Licencia de `README.md` y `README.es.md`.
+- Reemplazar `TU_NOMBRE` en los encabezados de copyright (`.py`, `.sh`, `release.yml`) y en la sección Licencia de `README.md` y `README.es.md`.
+- Reemplazar `TU_USUARIO` en las URLs de releases de `README.md` y `README.es.md` por el usuario u organización de GitHub.
+- Probar el workflow de release por primera vez con un tag de pre-release (por ejemplo `v0.1.0-rc1`) antes del primer release real.
 - Reemplazar el "pipx 1.2 o superior" (README y `PIPX_MIN` en `install.sh`) por la versión mínima realmente probada. Se sabe que 1.0.0 falla; 1.2 es una estimación.
 - Verificar si existe el `.claudeignore` que menciona la sección Seguridad (no apareció en el listado del proyecto; `tree` no muestra ocultos).
 
 **Para más adelante**
+- Binario para ARM (`hophop-linux-arm64`): agregar al workflow una matriz con un runner `ubuntu-22.04-arm` y un job que junte los archivos antes de crear el release.
 - Traducir al inglés los docstrings y comentarios del código, y evaluar traducir o hacer multilenguaje la interfaz (textos de la TUI, mensajes de `config.py` y de `install.sh`).
 - `crypto.py`: decidir si se borra (queda en el historial de git) o se reactiva. Alternativa más simple que el vault: la librería `keyring` (llavero del sistema).
 - `ssh_ops.py`:

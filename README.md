@@ -17,6 +17,8 @@ Terminal UI (TUI) to manage SSH connections to multiple servers organized in gro
 
 ## Requirements
 
+The release binary only needs Linux x86_64 with glibc 2.35 or later (Ubuntu 22.04, Debian 12 and newer). To install from source:
+
 - Python 3.10 or later
 - `pipx` 1.2 or later
 - `sshpass` (optional): lets interactive sessions use the password from the config. Without it, `ssh` asks for it at the prompt
@@ -26,6 +28,34 @@ Terminal UI (TUI) to manage SSH connections to multiple servers organized in gro
 > **The `apt` version of `pipx` on Ubuntu 22.04 does not work.** That version (1.0.0) builds the package with the system setuptools (59.x), which doesn't read `pyproject.toml`, and the install ends up as `UNKNOWN-0.0.0` with no `hophop` command. `install.sh` detects this and upgrades pipx with pip.
 
 ## Installation
+
+### From a release (single binary)
+
+The easiest way: download the binary from the [Releases](https://github.com/@nicoled95/hophop/releases) page. It doesn't need Python or pipx.
+
+```bash
+mkdir -p ~/.local/bin
+curl -fL https://github.com/@nicoled95/hophop/releases/latest/download/hophop-linux-x86_64 -o ~/.local/bin/hophop
+chmod +x ~/.local/bin/hophop
+hophop --version
+```
+
+To verify the download before installing it, use the `SHA256SUMS` file published in the same release:
+
+```bash
+curl -fLO https://github.com/@nicoled95/hophop/releases/latest/download/hophop-linux-x86_64
+curl -fLO https://github.com/@nicoled95/hophop/releases/latest/download/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+install -m 755 hophop-linux-x86_64 ~/.local/bin/hophop
+```
+
+Optionally install `sshpass` (`sudo apt install sshpass`) so interactive sessions use the password from the config. On the first run, hophop creates the config and tells you where it is (see [Configuration](#configuration)).
+
+To update, download the binary again. To uninstall, delete it: `rm ~/.local/bin/hophop`.
+
+Each release also includes a wheel (`hophop-<version>-py3-none-any.whl`) for those who prefer pipx: `pipx install <wheel URL>`.
+
+### From source
 
 ```bash
 git clone <repo> hophop
@@ -97,6 +127,8 @@ When run without a terminal (for example, from another script), it never deletes
 
 To uninstall by hand: `pipx uninstall hophop` and, if you want, `rm -rf ~/.config/hophop`.
 
+If you installed the release binary, deleting it is enough: `rm ~/.local/bin/hophop`. `uninstall.sh` also detects it and removes it.
+
 ## Configuration
 
 Edit `~/.config/hophop/config.yaml` with your servers:
@@ -154,7 +186,8 @@ Each group needs a `name`; `servers` can be missing or empty.
 ## Usage
 
 ```bash
-hophop
+hophop             # opens the TUI
+hophop --version   # shows the version
 ```
 
 Basic flow: move with `↑` / `↓` to the server, select it with `Enter` (or a click) and use the action keys. For example, `C` drops you straight into a shell on the server, with no menus in between; leaving with `exit` takes you back to hophop.
@@ -209,6 +242,9 @@ hophop/
 │   └── ssh_ops.py       # SSH and Docker operations (paramiko + ssh/sshpass)
 ├── config.example.yaml  # Configuration template (no real credentials)
 ├── install.sh           # Installer (sshpass, pipx, hophop and initial config)
+├── build.sh             # Builds the release files in dist/ (binary, wheel, checksums)
+├── .github/workflows/
+│   └── release.yml      # Publishes a release on GitHub when a v* tag is pushed
 ├── uninstall.sh         # Uninstaller (pipx and, optionally, the config)
 ├── run.py               # Run from source without installing: python3 run.py
 ├── pyproject.toml       # Package definition: dependencies and entry point
@@ -239,11 +275,14 @@ These files and folders appear on their own when you install or run the app. Don
 | `build/` | `pipx install .` | Copy of the code used to build the package. May become outdated relative to `ssh_facility/` |
 | `hophop.egg-info/` | `pipx install .` | Package metadata: version, dependencies, entry points, list of included files |
 | `ssh_facility/__pycache__/` | Running the app | Compiled bytecode (`.pyc`), one per Python version used |
+| `dist/` | `./build.sh` | Release files: binary, wheel and `SHA256SUMS` |
+| `.venv-build/` | `./build.sh` | Virtual environment with PyInstaller, reused between builds |
+| `hophop.spec` | Running `pyinstaller` by hand | PyInstaller config. `build.sh` creates it inside `build/`, not in the root |
 
 To clean them up:
 
 ```bash
-rm -rf build hophop.egg-info ssh_facility/__pycache__
+rm -rf build dist hophop.egg-info ssh_facility/__pycache__ .venv-build hophop.spec
 ```
 
 ### Files outside the project
@@ -253,6 +292,58 @@ rm -rf build hophop.egg-info ssh_facility/__pycache__
 | `~/.config/hophop/config.yaml` | Real configuration with servers and passwords. Never commit it |
 | `~/.local/share/pipx/venvs/hophop/` | Virtual environment where `pipx` installs the app. Installs made with old pipx versions may have it in `~/.local/pipx/venvs/hophop/` |
 | `~/.local/bin/hophop` | Executable created by `pipx` |
+
+## Releases
+
+Releases are built with `build.sh` and published automatically by GitHub Actions when a version tag is pushed.
+
+### Building locally
+
+```bash
+./build.sh            # generates everything in dist/
+./build.sh --clean    # also recreates .venv-build/ from scratch
+./build.sh --help
+```
+
+| File | Description |
+|------|-------------|
+| `dist/hophop-linux-<arch>` | Single binary (PyInstaller). Doesn't need Python on the target machine |
+| `dist/hophop-<version>-py3-none-any.whl` | Wheel to install with pipx |
+| `dist/SHA256SUMS` | Checksums to verify the downloads |
+
+It needs Python 3.10 or later with the `venv` module (`sudo apt install python3-venv` on Ubuntu/Debian). The first run takes about a minute because it installs PyInstaller in `.venv-build/`; later runs reuse it. At the end it checks that the binary runs and reports the right version. Try it before publishing: `./dist/hophop-linux-x86_64`.
+
+The binary depends on the glibc version of the system where it's built: it works on that Linux version and newer ones, not older ones. That's why official releases are built on Ubuntu 22.04 by the workflow, not on your machine.
+
+### Publishing a new version
+
+1. Update `__version__` in `ssh_facility/__init__.py`, for example to `"0.2.0"`.
+2. Optional but recommended: run `./build.sh` and try the binary.
+3. Commit, tag and push:
+
+   ```bash
+   git commit -am "Version 0.2.0"
+   git tag v0.2.0
+   git push && git push origin v0.2.0
+   ```
+
+4. The [`release.yml`](.github/workflows/release.yml) workflow checks that the tag matches the version, runs `build.sh` on Ubuntu 22.04 and creates the release with the three files and automatically generated notes. You can follow it in the repo's **Actions** tab; it takes a few minutes.
+
+Tag rules:
+
+- `v<version>` (for example `v0.2.0`) publishes a normal release.
+- `v<version>-<suffix>` (for example `v0.2.0-rc1`) publishes a **pre-release**. Useful to test the process without announcing a version; `releases/latest` ignores pre-releases.
+- If the tag doesn't match `__version__`, the workflow fails without publishing anything.
+
+If a run fails, fix the problem, delete the tag and create it again:
+
+```bash
+git tag -d v0.2.0
+git push origin :refs/tags/v0.2.0
+# fix, commit, and tag again
+```
+
+The workflow declares the permission it needs to create releases (`contents: write`). If your account or organization restricts it, enable it in **Settings → Actions → General → Workflow permissions → Read and write permissions**.
 
 ## Dependencies
 
