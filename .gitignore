@@ -1,0 +1,55 @@
+# --- Python: bytecode y caché ---
+__pycache__/
+*.py[cod]
+*$py.class
+
+# --- Empaquetado / build ---
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+wheels/
+pip-wheel-metadata/
+
+# --- Entornos virtuales ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Restos de la instalación anterior (install.sh viejo) ---
+ssf
+
+# --- Herramientas de desarrollo ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# --- Editores / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+
+# --- Seguridad: credenciales ---
+# Config real con contraseñas e IPs (nunca versionar)
+config.yaml
+!config.example.yaml
+# Vault cifrado (si se reactiva crypto.py)
+passwords.enc
+*.enc
+# Variables de entorno
+.env
+.env.*
+
+# --- Logs ---
+*.log

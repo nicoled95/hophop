@@ -1,0 +1,45 @@
+# Copiá este archivo a ~/.config/hophop/config.yaml y completá tus datos.
+# Restringí permisos: chmod 600 ~/.config/hophop/config.yaml
+#
+# Campos por servidor:
+#   name                 nombre que se muestra en el árbol (obligatorio)
+#   host                 IP o hostname (obligatorio)
+#   user                 usuario SSH (obligatorio)
+#   password             contraseña SSH en texto plano (opcional si usás clave SSH)
+#   docker_compose_path  carpeta remota del docker-compose.yml (opcional, por defecto ~)
+#   commands             comandos personalizados, tecla X (opcional)
+
+groups:
+  - name: Producción
+    servers:
+      - name: web-01
+        host: 192.168.1.10
+        user: ubuntu
+        password: contraseña1
+        docker_compose_path: /opt/app
+        commands:
+          - name: Ver logs nginx
+            cmd: docker logs -f nginx
+          - name: Uso de disco
+            cmd: df -h
+      - name: web-02
+        host: 192.168.1.11
+        user: ubuntu
+        password: contraseña2
+        docker_compose_path: /opt/app
+
+  - name: Staging
+    servers:
+      - name: staging-01
+        host: 10.0.0.5
+        user: root
+        password: contraseña3
+        docker_compose_path: /srv/docker
+
+  - name: Desarrollo
+    servers:
+      - name: dev-01
+        host: 172.16.0.3
+        user: admin
+        password: contraseña4
+        docker_compose_path: /home/admin/app

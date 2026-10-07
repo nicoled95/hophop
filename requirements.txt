@@ -1,0 +1,6 @@
+# Las dependencias se definen en pyproject.toml. Esto instala el proyecto en
+# modo editable (los cambios en el código se ven sin reinstalar), junto con
+# sus dependencias, en el entorno activo:
+#
+#   pip install -r requirements.txt
+-e .
