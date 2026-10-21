@@ -53,6 +53,54 @@ Para actualizar, volvé a descargar el binario. Para desinstalar, borralo: `rm ~
 
 Cada release incluye también un wheel (`hophop-<versión>-py3-none-any.whl`) para quien prefiera pipx: `pipx install <URL del wheel>`.
 
+#### Si te mandaron el binario directamente
+
+Si alguien te pasó el archivo `hophop-linux-x86_64` (y en lo posible `SHA256SUMS`), por ejemplo porque el repositorio es privado, estos son los pasos. No necesitás cuenta de GitHub, ni Python, ni pipx.
+
+**1. Instalarlo.** En la carpeta donde guardaste los archivos:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing   # opcional: verifica que el archivo llegó bien
+mkdir -p ~/.local/bin
+install -m 755 hophop-linux-x86_64 ~/.local/bin/hophop
+hophop --version
+```
+
+Si la terminal dice `hophop: command not found`, abrí una terminal nueva o ejecutalo con `~/.local/bin/hophop`. Opcionalmente, instalá `sshpass` (`sudo apt install sshpass`) para que las sesiones interactivas usen la contraseña del config en vez de pedirla.
+
+**2. Primera ejecución.** Ejecutá `hophop`. La primera vez crea el archivo de configuración con servidores de ejemplo, te dice dónde está y sale:
+
+```
+⚙ Configuración creada en: /home/<usuario>/.config/hophop/config.yaml
+```
+
+**3. Configurar tus servidores.** La configuración siempre está en `~/.config/hophop/config.yaml`, sin importar dónde pusiste el binario. Abrila con cualquier editor:
+
+```bash
+nano ~/.config/hophop/config.yaml
+chmod 600 ~/.config/hophop/config.yaml     # tiene contraseñas: que solo vos puedas leerla
+```
+
+Reemplazá los servidores de ejemplo por los tuyos. El archivo tiene comentarios que explican cada campo, y la sección [Configuración](#configuración) los describe todos. Después volvé a ejecutar `hophop`. Si algo está mal en el archivo, hophop te dice qué línea o qué servidor corregir.
+
+Para cambiar la configuración más adelante, editá el mismo archivo. Si hophop está abierto, apretá `R` para recargarla sin reiniciar.
+
+**4. Actualizarlo.** Cuando te pasen una versión nueva, reemplazá el binario de la misma forma (`install -m 755 hophop-linux-x86_64 ~/.local/bin/hophop`). Tu configuración se mantiene.
+
+**5. Desinstalarlo.** Borrá el binario:
+
+```bash
+rm ~/.local/bin/hophop
+```
+
+Con eso se va el programa. Tu configuración (servidores y contraseñas) queda en `~/.config/hophop/`, así que si después reinstalás, hophop la vuelve a usar tal cual. Para borrarla también:
+
+```bash
+rm -rf ~/.config/hophop
+```
+
+No queda nada más en el sistema: el binario se descomprime en una carpeta temporal cada vez que arranca y la borra al cerrarse. Si instalaste `sshpass` solo para hophop, lo podés quitar con `sudo apt remove sshpass`.
+
 ### Desde el código
 
 ```bash
