@@ -349,7 +349,8 @@ class DockerMenuScreen(ModalScreen[None]):
 
         Usado por las opciones [4], [5] y [8]. El mensaje incluye la pregunta,
         el servidor y el comando exacto que se va a ejecutar. Si el usuario
-        cancela, no se ejecuta nada y el foco vuelve a la lista de opciones.
+        cancela, no se ejecuta nada: el output lo informa ("Cancelado: ...")
+        y el foco vuelve a la lista de opciones.
 
         Args:
             title: Título del modal de confirmación.
@@ -368,6 +369,7 @@ class DockerMenuScreen(ModalScreen[None]):
             if confirmed:
                 self._run_compose(action, compose_path)
             else:
+                self._update_output(f"Cancelado: no se ejecutó docker compose {action}.", False)
                 self.query_one("#docker-list", ListView).focus()
 
         self.app.push_screen(ConfirmScreen(title, message), on_answer)
@@ -488,13 +490,18 @@ class DockerMenuScreen(ModalScreen[None]):
         """Worker: ejecuta un subcomando de ``docker compose`` y muestra el resultado.
 
         Muestra primero "Ejecutando docker compose <action>..." y lo
-        reemplaza con la salida cuando el comando termina.
+        reemplaza con la salida cuando el comando termina. Puede tardar hasta
+        ``ssh_ops.COMPOSE_TIMEOUT`` segundos.
 
         Args:
             action: Subcomando y argumentos, por ejemplo ``"up -d"``.
             compose_path: Carpeta remota del compose.
         """
-        self.app.call_from_thread(self._update_output, f"Ejecutando docker compose {action}...", False)
+        self.app.call_from_thread(
+            self._update_output,
+            f"Ejecutando docker compose {action}...\n(puede tardar varios minutos; esperá el resultado acá)",
+            False,
+        )
         out, err = ssh_ops.docker_compose_action(
             self.server["host"], self.server["user"],
             self.server.get("password"), action, compose_path,

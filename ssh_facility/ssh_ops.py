@@ -28,7 +28,18 @@ sistema; sin él, ``ssh`` pide la contraseña por teclado.
 import shutil
 import subprocess
 import paramiko
+from paramiko.ssh_exception import NoValidConnectionsError
 
+
+DEFAULT_TIMEOUT = 30
+"""Segundos sin recibir salida antes de dar por colgado un comando no
+interactivo (``docker ps``, probar conexión, listar contenedores)."""
+
+COMPOSE_TIMEOUT = 600
+"""Segundos de espera para ``docker compose up``/``restart``. Compose escribe
+su progreso solo en stderr, así que el canal de stdout no recibe nada hasta
+que el comando termina: con ``DEFAULT_TIMEOUT`` una recreación de más de 30 s
+se cortaba aunque siguiera corriendo en el servidor."""
 
 SSH_OPTS = ["-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=10"]
 """Opciones comunes para todas las invocaciones de ``ssh``.
@@ -114,7 +125,8 @@ def _ssh_command(host: str, user: str, password: str | None, remote_cmd: str | N
 # ─── Operaciones no interactivas (paramiko) ──────────────────────────────────
 
 def run_remote_command(
-    host: str, user: str, password: str | None, command: str
+    host: str, user: str, password: str | None, command: str,
+    timeout: float = DEFAULT_TIMEOUT,
 ) -> tuple[str, str, int]:
     """Ejecuta un comando en el servidor y espera a que termine.
 
@@ -127,10 +139,9 @@ def run_remote_command(
     agente SSH y las claves de ``~/.ssh``. Acepta automáticamente host keys
     desconocidas (``AutoAddPolicy``).
 
-    Tiempos límite: 10 segundos para conectar y 30 segundos de inactividad en
-    el canal. Un comando que tarde más (por ejemplo, un ``compose up`` que baja
-    imágenes) devuelve un error de timeout aunque siga corriendo en el
-    servidor.
+    Tiempos límite: 10 segundos para conectar y ``timeout`` segundos sin
+    recibir salida por stdout. Si se supera, devuelve un error que lo explica;
+    el comando puede seguir corriendo en el servidor.
 
     Args:
         host: IP o hostname del servidor.
@@ -138,6 +149,9 @@ def run_remote_command(
         password: Contraseña SSH, o ``None`` para autenticar solo con claves.
         command: Comando a ejecutar. Lo interpreta el shell remoto, así que
             admite pipes, ``&&``, variables, etc.
+        timeout: Segundos de espera sin salida. Por defecto
+            ``DEFAULT_TIMEOUT``; ``docker_compose_action()`` usa
+            ``COMPOSE_TIMEOUT``.
 
     Returns:
         Tupla ``(stdout, stderr, exit_code)``. Ante un error de conexión o
@@ -157,7 +171,7 @@ def run_remote_command(
         if password:
             connect_kwargs["password"] = password
         client.connect(**connect_kwargs)
-        stdin, stdout, stderr = client.exec_command(command, timeout=30)
+        stdin, stdout, stderr = client.exec_command(command, timeout=timeout)
         out = stdout.read().decode(errors="replace")
         err = stderr.read().decode(errors="replace")
         code = stdout.channel.recv_exit_status()
@@ -171,10 +185,16 @@ def run_remote_command(
                 "y no hay contraseña configurada"
             )
         return "", msg, 1
-    except paramiko.NoValidConnectionsError:
-        return "", f"No se pudo conectar a {host}", 1
+    except NoValidConnectionsError:
+        return "", f"No se pudo conectar a {host}: el puerto SSH no responde", 1
+    except TimeoutError:
+        return "", (
+            f"El comando no terminó en {timeout:.0f} s y se dejó de esperar. "
+            "Puede seguir corriendo en el servidor: revisalo con docker ps o "
+            "entrando por SSH."
+        ), 1
     except Exception as e:
-        return "", str(e), 1
+        return "", f"{type(e).__name__}: {e}" if str(e) else type(e).__name__, 1
     finally:
         client.close()
 
@@ -260,7 +280,9 @@ def docker_compose_action(
 
     Arma ``cd <compose_path> && docker compose <action>``. Usado por las
     opciones [4] (``up --force-recreate -d <servicios>``), [5] (``up -d``) y
-    [9] (``restart``) del menú Docker.
+    [8] (``restart``) del menú Docker. Espera hasta ``COMPOSE_TIMEOUT``
+    segundos, porque recrear o reiniciar servicios suele tardar más que el
+    timeout por defecto.
 
     Docker Compose escribe su progreso en stderr aunque todo salga bien, por
     eso la salida que se muestra combina stdout y stderr, y el error solo se
@@ -280,7 +302,7 @@ def docker_compose_action(
         combinados. ``error`` tiene stderr solo si el comando falló.
     """
     cmd = f"cd {expand_path(compose_path)} && docker compose {action}"
-    out, err, code = run_remote_command(host, user, password, cmd)
+    out, err, code = run_remote_command(host, user, password, cmd, timeout=COMPOSE_TIMEOUT)
     combined = out + ("\n" + err if err else "")
     return combined, err if code != 0 else ""
 

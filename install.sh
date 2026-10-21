@@ -16,8 +16,18 @@
 #
 # Se puede correr las veces que haga falta: también sirve para actualizar
 # hophop después de cambiar el código.
+#
+# Opciones:
+#   --pypi       Descarga las dependencias de PyPI (https://pypi.org/simple) en
+#                vez del índice configurado en pip. Sirve cuando el índice de
+#                una empresa (mirror) no tiene algún paquete completo y pip
+#                falla con "pip seemed to fail to build package". Solo afecta
+#                esta instalación; no cambia la configuración de pip.
+#   -h, --help   Muestra esta ayuda.
 
 set -euo pipefail
+
+PYPI_URL="https://pypi.org/simple"
 
 PIPX_MIN="1.2"
 CONFIG_DIR="$HOME/.config/hophop"
@@ -30,6 +40,17 @@ ok()   { echo "✓ $*"; }
 info() { echo "→ $*"; }
 warn() { echo "⚠ $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
+
+usage() { sed -n '/^# Instalador/,/^$/p' "$0" | sed 's/^# \{0,1\}//'; }
+
+USE_PYPI=0
+for arg in "$@"; do
+  case "$arg" in
+    --pypi)    USE_PYPI=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *)         usage; echo; fail "Opción desconocida: $arg" ;;
+  esac
+done
 
 # sudo solo si no somos root.
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
@@ -117,7 +138,22 @@ fi
 # ─── 4. hophop ───────────────────────────────────────────────────────────────
 info "Instalando hophop..."
 rm -rf build ./*.egg-info
-python3 -m pipx install . --force >/dev/null
+PIPX_ARGS=(install . --force)
+if [ "$USE_PYPI" -eq 1 ]; then
+  info "Usando PyPI ($PYPI_URL) para las dependencias"
+  PIPX_ARGS+=(--pip-args="--index-url $PYPI_URL")
+fi
+if ! python3 -m pipx "${PIPX_ARGS[@]}" >/dev/null; then
+  echo >&2
+  if [ "$USE_PYPI" -eq 0 ]; then
+    fail "pipx no pudo instalar hophop (el detalle está en el log que indicó pip, arriba).
+  Si el error dice \"pip seemed to fail to build package\" y usás el índice de pip
+  de una empresa (mirror), probá descargar las dependencias de PyPI:
+      ./install.sh --pypi
+  Otra opción: instalar el binario de un release, que no usa pip."
+  fi
+  fail "pipx no pudo instalar hophop, ni siquiera desde PyPI. Revisá el log que indicó pip, arriba."
+fi
 python3 -m pipx ensurepath >/dev/null 2>&1 || true
 ok "hophop $(python3 -c 'import re,pathlib; print(re.search(r"__version__\s*=\s*\"(.+?)\"", pathlib.Path("ssh_facility/__init__.py").read_text()).group(1))') instalado"
 

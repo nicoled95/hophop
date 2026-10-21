@@ -1,5 +1,11 @@
-# Copiá este archivo a ~/.config/hophop/config.yaml y completá tus datos.
-# Restringí permisos: chmod 600 ~/.config/hophop/config.yaml
+# Configuración de hophop: ~/.config/hophop/config.yaml
+#
+# hophop crea este archivo la primera vez que se ejecuta, con servidores de
+# ejemplo. Reemplazalos por los tuyos y volvé a ejecutar hophop. Si cambiás el
+# archivo con hophop abierto, apretá R para recargarlo.
+#
+# Contiene contraseñas en texto plano. Restringí permisos:
+#   chmod 600 ~/.config/hophop/config.yaml
 #
 # Campos por servidor:
 #   name                 nombre que se muestra en el árbol (obligatorio)

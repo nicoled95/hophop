@@ -31,11 +31,11 @@ The release binary only needs Linux x86_64 with glibc 2.35 or later (Ubuntu 22.0
 
 ### From a release (single binary)
 
-The easiest way: download the binary from the [Releases](https://github.com/@nicoled95/hophop/releases) page. It doesn't need Python or pipx.
+The easiest way: download the binary from the [Releases](https://github.com/nicoled95/hophop/releases) page. It doesn't need Python or pipx.
 
 ```bash
 mkdir -p ~/.local/bin
-curl -fL https://github.com/@nicoled95/hophop/releases/latest/download/hophop-linux-x86_64 -o ~/.local/bin/hophop
+curl -fL https://github.com/nicoled95/hophop/releases/latest/download/hophop-linux-x86_64 -o ~/.local/bin/hophop
 chmod +x ~/.local/bin/hophop
 hophop --version
 ```
@@ -43,8 +43,8 @@ hophop --version
 To verify the download before installing it, use the `SHA256SUMS` file published in the same release:
 
 ```bash
-curl -fLO https://github.com/@nicoled95/hophop/releases/latest/download/hophop-linux-x86_64
-curl -fLO https://github.com/@nicoled95/hophop/releases/latest/download/SHA256SUMS
+curl -fLO https://github.com/nicoled95/hophop/releases/latest/download/hophop-linux-x86_64
+curl -fLO https://github.com/nicoled95/hophop/releases/latest/download/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
 install -m 755 hophop-linux-x86_64 ~/.local/bin/hophop
 ```
@@ -58,7 +58,7 @@ Each release also includes a wheel (`hophop-<version>-py3-none-any.whl`) for tho
 ### From source
 
 ```bash
-git clone <repo> hophop
+git clone https://github.com/nicoled95/hophop.git
 cd hophop
 ./install.sh
 ```
@@ -72,6 +72,8 @@ The script:
 5. Creates `~/.config/hophop/config.yaml` from the `ssh_facility/config.example.yaml` template (with example servers) if it doesn't exist yet. It never overwrites an existing config.
 
 You can run it as many times as you need: it's also how you update hophop after changing the code.
+
+If your pip uses a company index (mirror) and the install fails, `./install.sh --pypi` downloads the dependencies from the public PyPI for this install only (see [Troubleshooting](#troubleshooting)).
 
 If you're coming from an older install (with `.venv/` and the `./ssf` launcher), the script copies your `config.yaml` from the project folder to `~/.config/hophop/` if there wasn't one there, and tells you which old files you can delete.
 
@@ -98,6 +100,28 @@ pipx install . --force
 ```
 
 If `pipx --version` still shows `1.0.0`, the `apt` version comes first in your `PATH`: remove it with `sudo apt remove pipx` or use `python3 -m pipx`.
+
+**The install fails with `pip seemed to fail to build package`.** For example:
+
+```
+Fatal error from pip prevented installation. Full pip output in file:
+    ~/.local/state/pipx/log/cmd_..._pip_errors.log
+
+pip seemed to fail to build package:
+    pycparser
+```
+
+The package named there (here `pycparser`, a paramiko dependency) isn't part of hophop. pip couldn't find it prebuilt (as a wheel) in the configured index and failed trying to build it. It usually happens when pip is configured to use a company index (a mirror, `index-url` / `extra-index-url` in `pip config list`) that doesn't have that package complete.
+
+Install by downloading the dependencies from the public PyPI, for this install only and without changing your pip configuration:
+
+```bash
+./install.sh --pypi
+# or by hand:
+pipx install . --force --pip-args="--index-url https://pypi.org/simple"
+```
+
+When reinstalling later, use `--pypi` again. If your network doesn't allow access to PyPI, install the [release binary](#from-a-release-single-binary), which doesn't use pip, or ask the mirror's admins to add the missing package.
 
 **After changing the code, `hophop` still behaves the same.** `pipx` installs a copy of the code; it doesn't use the project folder. Reinstall with `./install.sh` or `pipx install . --force`.
 
@@ -223,7 +247,8 @@ Actions always apply to the **selected** server (the one whose details are shown
 | 8 | `docker compose restart` | **Asks for confirmation** |
 
 - **Interactive** (1, 3, 6): they suspend the TUI and hand you the terminal. In the logs (3), leave with `Ctrl+C` and then `exit`; in the others, with `exit` or by quitting the program.
-- **Confirmation** (4, 5, 8): shows the server and the exact command. Focus starts on "No"; confirm with `S` (Sí) or `Y`, cancel with `N` or `Esc`. In option 4, if you leave the service list empty, **all** services are recreated and the confirmation says so.
+- **Confirmation** (4, 5, 8): shows the server and the exact command. Focus starts on "No", so pressing `Enter` cancels: confirm with `S` (Sí) or `Y`, or move to the "Sí" button with `Tab` / `←` and press `Enter`. Cancel with `N` or `Esc`; the output area then shows "Cancelado". In option 4, if you leave the service list empty, **all** services are recreated and the confirmation says so.
+- **Duration**: recreating, starting or restarting services can take minutes. hophop waits up to 10 minutes and shows the result when it finishes; the app keeps responding in the meantime. If it takes longer, it shows an error saying the command may still be running on the server.
 
 ### Custom commands (`X`)
 
@@ -238,7 +263,6 @@ hophop/
 │   ├── main.py          # Entry point (`hophop` command): validates the config and opens the TUI
 │   ├── app.py           # TUI: screens and interface logic
 │   ├── config.py        # Loads and validates the YAML config
-│   ├── crypto.py        # Encrypted vault (present, not in use)
 │   ├── ssh_ops.py       # SSH and Docker operations (paramiko + ssh/sshpass)
 │   └── config.example.yaml  # Config template with example servers (created on the first run)
 ├── install.sh           # Installer (sshpass, pipx, hophop and initial config)

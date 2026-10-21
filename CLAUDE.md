@@ -6,7 +6,11 @@ TUI en Python para gestionar conexiones SSH a servidores agrupados, con menú Do
 
 **Instalación:** el `pipx` de `apt` en Ubuntu 22.04 (1.0.0) construye con el setuptools del sistema (59.x), que no lee `[project]` del `pyproject.toml`: el resultado es `Successfully installed UNKNOWN-0.0.0` y no aparece el comando `hophop`. El `pyproject.toml` está bien, el problema es el pipx. Solución: `python3 -m pip install --user --upgrade pipx`, borrar `build/` y `hophop.egg-info/`, y `pipx install . --force`. Después de cada cambio en el código hay que reinstalar (`./install.sh` o `pipx install . --force`), porque pipx usa una copia, no la carpeta del proyecto.
 
-**`install.sh`:** verifica Python ≥ 3.10, instala `sshpass` con apt si falta, se asegura de tener pipx ≥ 1.2 (`PIPX_MIN`; si no, `pip install --user --upgrade pipx`, y si pip está bloqueado por PEP 668 cae al pipx de apt), limpia `build/` y `*.egg-info`, corre `python3 -m pipx install . --force` y crea `~/.config/hophop/config.yaml` desde `ssh_facility/config.example.yaml` solo si no existe (si existe un `./config.yaml` de la instalación vieja, copia ese). Usa siempre `python3 -m pipx` para tomar el pipx de `~/.local` aunque el de apt esté antes en el `PATH`. Es idempotente. Avisa, sin borrarlos, de los restos de la instalación vieja (`.venv/`, `ssf`, `./config.yaml`).
+**`install.sh`:** verifica Python ≥ 3.10, instala `sshpass` con apt si falta, se asegura de tener pipx ≥ 1.2 (`PIPX_MIN`; si no, `pip install --user --upgrade pipx`, y si pip está bloqueado por PEP 668 cae al pipx de apt), limpia `build/` y `*.egg-info`, corre `python3 -m pipx install . --force` y crea `~/.config/hophop/config.yaml` desde `ssh_facility/config.example.yaml` solo si no existe (si existe un `./config.yaml` de la instalación vieja, copia ese). Usa siempre `python3 -m pipx` para tomar el pipx de `~/.local` aunque el de apt esté antes en el `PATH`. Opción `--pypi`: pasa `--pip-args="--index-url https://pypi.org/simple"` a pipx; si la instalación falla sin `--pypi`, el script sugiere usarla (nunca sale a PyPI por su cuenta, por las políticas de red de la empresa).
+
+**Mirror de pip de la empresa:** el autor tiene pip configurado con el índice de su empresa (`global.index-url`, `global.extra-index-url`, `global.trusted-host`; no pedir ni mostrar las URLs). En Ubuntu 24.04 con Python 3.12, ese mirror hizo fallar `pipx install .` con `pip seemed to fail to build package: pycparser` (dependencia de paramiko vía cffi); con `--index-url https://pypi.org/simple` funcionó. Es un problema del mirror, no del proyecto. No tocar la configuración de pip del autor. Es idempotente. Avisa, sin borrarlos, de los restos de la instalación vieja (`.venv/`, `ssf`, `./config.yaml`).
+
+**Autor y repositorio:** @nicoled95 (usuario de GitHub). Repo: https://github.com/nicoled95/hophop. Los encabezados de copyright usan `Copyright (C) 2026 @nicoled95`, y las URLs de los README apuntan a ese repo. Usar siempre estos valores en archivos nuevos o actualizados; no volver a poner marcadores como `TU_NOMBRE` o `TU_USUARIO`.
 
 **Licencia:** GPL-3.0-or-later (texto completo en `LICENSE`). Cada archivo de código (`.py`, `install.sh`) empieza con un encabezado de copyright + `SPDX-License-Identifier: GPL-3.0-or-later`; los archivos nuevos tienen que llevarlo también (en scripts con shebang, va después del shebang; en `.py`, antes del docstring). En `pyproject.toml` se declara con `license` + `license-files`, que requieren setuptools ≥ 77.
 
@@ -71,18 +75,20 @@ Quién maneja cada caso:
 
 `save_config()` y `config_path()` existen pero no se usan.
 
-## Decisión de diseño: cifrado desactivado
+## Decisión de diseño: contraseñas en texto plano (sin cifrado)
 
-El módulo `ssh_facility/crypto.py` existe pero **no está en uso**. Implementa un vault cifrado con Fernet + PBKDF2HMAC que guardaba las contraseñas en `~/.ssh_facility/passwords.enc`, protegidas por una contraseña maestra pedida al arrancar la app.
+Las contraseñas van en texto plano en el YAML, para simplificar el flujo diario: sin contraseña maestra al iniciar, sin modales para guardar credenciales.
 
-Se decidió desactivarlo para simplificar el flujo diario: sin prompt de contraseña maestra al iniciar, sin modales para guardar credenciales. Las contraseñas van directo en el YAML.
+Hubo un módulo `ssh_facility/crypto.py` con un vault cifrado (Fernet + PBKDF2HMAC, contraseñas en `~/.ssh_facility/passwords.enc`, protegidas por una contraseña maestra pedida al arrancar). No se usaba y **se eliminó del proyecto**. `uninstall.sh` solo avisa si queda un `~/.ssh_facility/` de una versión anterior.
 
-**Si en el futuro se quiere reactivar el cifrado**, los pasos son:
-1. Agregar `cryptography>=41.0.0` a las `dependencies` de `pyproject.toml`
-2. Restaurar `VaultScreen` y `ServerPasswordScreen` en `app.py` (estuvieron activas, se pueden recuperar del historial de git o reimplementar)
-3. En `HophopApp.on_mount()`, volver a pasar por `VaultScreen` antes de `MainScreen`
+**Si en el futuro se quiere cifrar las contraseñas**, la alternativa más simple es la librería `keyring` (llavero del sistema: GNOME Keyring, KWallet): sin contraseña maestra propia ni archivos cifrados que mantener. Reimplementar el vault implicaría:
+1. Agregar la dependencia (`cryptography` o `keyring`) a `pyproject.toml`
+2. Crear las pantallas para desbloquear el vault y guardar contraseñas en `app.py`
+3. En `HophopApp.on_mount()`, pasar por esa pantalla antes de `MainScreen`
 4. En `MainScreen`, leer la contraseña del vault en vez de `server.get("password")`
-5. Quitar el campo `password` del YAML (las contraseñas estarían solo en el vault)
+5. Quitar el campo `password` del YAML
+
+Cualquier cambio en esto está dentro de lo que el autor pidió no tocar sin que lo pida (ver Pendientes).
 
 ## Estructura de archivos relevantes
 
@@ -102,7 +108,6 @@ ssh_facility/
 ├── __init__.py   # __version__ (única fuente de la versión)
 ├── app.py        # TUI: todas las pantallas
 ├── config.py     # load_config() — lee y valida ~/.config/hophop/config.yaml
-├── crypto.py     # vault cifrado — presente pero sin uso actualmente
 ├── config.example.yaml  # plantilla del config; única fuente: la usan main.py (vía config.config_template()), install.sh y el binario
 ├── ssh_ops.py    # toda la lógica SSH y Docker
 └── main.py       # entry point principal — función main()
@@ -155,6 +160,9 @@ Las acciones operan sobre `self._selected_server`, que se actualiza solo con `Tr
 `docker compose stop` se sacó del menú (nunca estuvo implementado) y `restart` pasó de [9] a [8].
 
 - **Confirmaciones**: [4], [5] y [8] pasan por `DockerMenuScreen._confirm_compose(title, question, action, compose_path)`, que muestra servidor + comando exacto y solo ejecuta si se confirma; si se cancela, el foco vuelve a la lista. En [4] con la lista de servicios vacía se recrean todos y la pregunta dice "TODOS". Para proteger otra acción de compose, llamar a `_confirm_compose()`.
+- **Cancelación**: si el usuario cancela la confirmación, `_update_output()` muestra "Cancelado: no se ejecutó docker compose <action>." para que no parezca que la opción no hizo nada (el foco arranca en "No", así que un `Enter` cancela).
+- **Timeouts de paramiko** (`ssh_ops.py`): `run_remote_command(..., timeout=DEFAULT_TIMEOUT)` con 30 s; `docker_compose_action()` usa `COMPOSE_TIMEOUT` = 600 s. Compose escribe el progreso solo en stderr, así que stdout no recibe nada hasta el final: con 30 s, cualquier recreación o reinicio de más de 30 s se cortaba. `TimeoutError` se devuelve como mensaje explicando que el comando puede seguir corriendo.
+- **`NoValidConnectionsError`**: se importa de `paramiko.ssh_exception`; **no existe** como `paramiko.NoValidConnectionsError` (en ninguna versión de 3.x a 5.x). El código original usaba `except paramiko.NoValidConnectionsError`, y al evaluar ese `except` cualquier error que no fuera de autenticación (host caído, timeout) se convertía en `AttributeError` dentro del worker y **cerraba la app**. Era la causa de que la opción [4] "no anduviera" con recreaciones de más de 30 s.
 - **Inputs**: `_hide_inputs()` oculta **y vacía** los cuatro inputs. Se llama al elegir cualquier opción y al confirmar [2] y [4], así nunca queda un input viejo visible ni un valor anterior cargado.
 - **Etiqueta de error** (`#docker-error`): `_update_output()` la escribe si `is_error` y la vacía si no.
 
@@ -198,8 +206,6 @@ Estado al cierre de la última sesión de revisión. Versión: 0.1.0.
 
 **Antes de publicar**
 - `authors` en `pyproject.toml`: lo completa el autor.
-- Reemplazar `TU_NOMBRE` en los encabezados de copyright (`.py`, `.sh`, `release.yml`) y en la sección Licencia de `README.md` y `README.es.md`.
-- Reemplazar `TU_USUARIO` en las URLs de releases de `README.md` y `README.es.md` por el usuario u organización de GitHub.
 - Probar el workflow de release por primera vez con un tag de pre-release (por ejemplo `v0.1.0-rc1`) antes del primer release real.
 - Reemplazar el "pipx 1.2 o superior" (README y `PIPX_MIN` en `install.sh`) por la versión mínima realmente probada. Se sabe que 1.0.0 falla; 1.2 es una estimación.
 - Verificar si existe el `.claudeignore` que menciona la sección Seguridad (no apareció en el listado del proyecto; `tree` no muestra ocultos).
@@ -207,9 +213,7 @@ Estado al cierre de la última sesión de revisión. Versión: 0.1.0.
 **Para más adelante**
 - Binario para ARM (`hophop-linux-arm64`): agregar al workflow una matriz con un runner `ubuntu-22.04-arm` y un job que junte los archivos antes de crear el release.
 - Traducir al inglés los docstrings y comentarios del código, y evaluar traducir o hacer multilenguaje la interfaz (textos de la TUI, mensajes de `config.py` y de `install.sh`).
-- `crypto.py`: decidir si se borra (queda en el historial de git) o se reactiva. Alternativa más simple que el vault: la librería `keyring` (llavero del sistema).
 - `ssh_ops.py`:
-  - `run_remote_command()` tiene timeout de 30 s en el canal: un `compose up` que baja imágenes devuelve error de timeout aunque siga corriendo en el servidor.
   - `open_docker_exec()` usa siempre `bash`: falla en contenedores sin bash (Alpine). Se podría caer a `sh`.
   - El nombre del compose está fijo como `docker-compose.yml` (nano). No contempla `compose.yaml`.
   - `docker_ps()` con grep sin coincidencias devuelve `("", "")`: la TUI muestra el output vacío sin ningún mensaje.
